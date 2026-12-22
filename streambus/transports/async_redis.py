@@ -1,4 +1,5 @@
 import redis.asyncio as redis_lib
+from redis import exceptions as redis_exceptions
 
 from streambus.config import RedisConfig
 from streambus.exceptions import TransportConnectionError
@@ -28,7 +29,7 @@ class AsyncRedisStreamsTransport:
     async def publish(self, stream: str, data: dict) -> None:
         try:
             await self._get_client().xadd(stream, data)
-        except redis_lib.exceptions.ConnectionError as exc:
+        except redis_exceptions.ConnectionError as exc:
             raise TransportConnectionError(str(exc)) from exc
 
     async def read(self, stream: str, group: str, consumer: str, batch_size: int, block_ms: int) -> list[tuple[str, dict]]:
@@ -39,7 +40,7 @@ class AsyncRedisStreamsTransport:
             if not results:
                 return []
             return [(msg_id, data) for _stream, messages in results for msg_id, data in messages]
-        except redis_lib.exceptions.ConnectionError as exc:
+        except redis_exceptions.ConnectionError as exc:
             raise TransportConnectionError(str(exc)) from exc
 
     async def claim_pending(self, stream: str, group: str, consumer: str, batch_size: int, min_idle_ms: int) -> list[tuple[str, dict]]:
@@ -50,20 +51,20 @@ class AsyncRedisStreamsTransport:
                 count=batch_size,
             )
             return [(msg_id, data) for msg_id, data in messages]
-        except redis_lib.exceptions.ConnectionError as exc:
+        except redis_exceptions.ConnectionError as exc:
             raise TransportConnectionError(str(exc)) from exc
 
     async def ack(self, stream: str, group: str, msg_id: str) -> None:
         try:
             await self._get_client().xack(stream, group, msg_id)
-        except redis_lib.exceptions.ConnectionError as exc:
+        except redis_exceptions.ConnectionError as exc:
             raise TransportConnectionError(str(exc)) from exc
 
     async def ensure_group(self, stream: str, group: str) -> None:
         try:
             await self._get_client().xgroup_create(stream, group, id="0", mkstream=True)
-        except redis_lib.exceptions.ResponseError as exc:
+        except redis_exceptions.ResponseError as exc:
             if "BUSYGROUP" not in str(exc):
                 raise
-        except redis_lib.exceptions.ConnectionError as exc:
+        except redis_exceptions.ConnectionError as exc:
             raise TransportConnectionError(str(exc)) from exc

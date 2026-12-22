@@ -88,3 +88,12 @@ def test_rejects_invalid_async_listener_parameters(overrides: dict) -> None:
             stream="documents", group="conversion", handler=handler,
             event_class=SampleEvent, transport=transport, **overrides,
         )
+
+
+@pytest.mark.asyncio
+async def test_ensure_group_is_idempotent_when_the_group_already_exists() -> None:
+    transport = AsyncRedisStreamsTransport(RedisConfig(url="redis://localhost:6379"))
+    transport._client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+
+    await transport.ensure_group("documents", "conversion")
+    await transport.ensure_group("documents", "conversion")
